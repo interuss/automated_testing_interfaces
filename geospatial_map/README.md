@@ -18,9 +18,9 @@ It has been designed to impose minimal additional requirements on USSP implement
 To view a description of this interface locally, from this folder:
 
 ```shell script
-docker run -it --rm -p 8888:8888 \
+docker run -it --rm -p 8080:8080 \
   -v $(pwd)/:/usr/share/nginx/html/api/ \
-  -e PORT=8888 -e SPEC_URL=./api/v1/geospatial_map.yaml redocly/redoc
+  -e PORT=8080 -e SPEC_URL=./api/v1/geospatial_map.yaml redocly/redoc
 ```
 
-...then visit [http://localhost:8080/](http://localhost:8888/) in a browser.
+...then visit [http://localhost:8080/](http://localhost:8080/) in a browser.
