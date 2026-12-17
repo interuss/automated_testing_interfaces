@@ -1,0 +1,93 @@
+openapi: 3.0.2
+info:
+  title: Definitions used in geospatial map interface designed to align with data structures from ED-318
+components:
+  schemas:
+    ZoneType:
+      description: >-
+        Operational classification of a UAS geographical zone as defined by EUROCAE ED-318 (`type` property).
+      type: string
+      enum:
+        - PROHIBITED
+        - REQ_AUTHORIZATION
+        - CONDITIONAL
+        - NO_RESTRICTION
+        - USPACE
+
+    ZoneVariant:
+      description: >-
+        Scope variant of a UAS geographical zone as defined by EUROCAE ED-318 (`variant` property).
+      type: string
+      enum:
+        - COMMON
+        - CUSTOMIZED
+
+    ZoneReason:
+      description: >-
+        Reason for establishing a UAS geographical zone as defined by EUROCAE ED-318 (`reason` property).
+      type: string
+      enum:
+        - AIR_TRAFFIC
+        - SENSITIVE
+        - PRIVACY
+        - POPULATION
+        - NATURE
+        - NOISE
+        - FOREIGN_TERRITORY
+        - EMERGENCY
+        - OTHER
+
+    AuthorityPurpose:
+      description: >-
+        Purpose of a zone authority entry as defined by EUROCAE ED-318 (`zoneAuthority[].purpose` property).
+      type: string
+      enum:
+        - AUTHORIZATION
+        - NOTIFICATION
+        - INFORMATION
+
+    FeatureCollection:
+      description: >-
+        A Layered GeoJSON FeatureCollection of UAS geographical zones conforming to the EUROCAE ED-318 JSON data model.
+        Only top-level structural properties are declared here; full feature validation is governed by the ED-318 specification.
+      type: object
+      required:
+        - type
+        - features
+      properties:
+        type:
+          type: string
+          enum:
+            - FeatureCollection
+          description: GeoJSON object type; must be `FeatureCollection`.
+        title:
+          type: string
+          description: Title of the ED-318 geographical zone collection.
+        name:
+          type: string
+          description: Name of the ED-318 geographical zone collection.
+        description:
+          type: string
+          description: Description of the ED-318 geographical zone collection.
+        features:
+          type: array
+          description: List of GeoJSON Feature objects representing UAS geographical zones conforming to ED-318.
+          items:
+            type: object
+            required:
+              - type
+              - geometry
+              - properties
+            properties:
+              type:
+                type: string
+                enum:
+                  - Feature
+              geometry:
+                type: object
+                additionalProperties: true
+              properties:
+                type: object
+                additionalProperties: true
+            additionalProperties: true
+      additionalProperties: true

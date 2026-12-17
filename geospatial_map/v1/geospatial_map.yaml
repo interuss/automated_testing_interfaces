@@ -1,7 +1,7 @@
 openapi: 3.0.2
 info:
   title: Geospatial Map Provider Automated Testing Interface
-  version: 0.2.3
+  version: 0.3.0
   license:
     name: Apache License v2.0
     url: https://github.com/interuss/automated_testing_interfaces/blob/main/LICENSE.md
@@ -84,15 +84,20 @@ components:
           example: Geospatial Map Provider Automated Testing Interface
         api_version:
           description: |-
-            Indication of the API version implemented at this URL.  Must be "v0.2.2" when implementing this version of the API.
+            Indication of the API version implemented at this URL.  Must be "v0.3.0" when implementing this version of the API.
           type: string
-          example: v0.2.2
+          example: v0.3.0
 
     CreateGeospatialDataSourceRequest:
+      description: >-
+        Specification of a geospatial data source to import and activate.
+        Exactly one of `https_source` or `inline_source` must be specified.
       type: object
       properties:
         https_source:
           $ref: '#/components/schemas/GeospatialHttpsSource'
+        inline_source:
+          $ref: '#/components/schemas/GeospatialInlineSource'
 
     GeospatialHttpsSource:
       type: object
@@ -105,10 +110,66 @@ components:
           description: The URL at which the Geospatial data shall be downloaded from.
           example: https://caa.example.com/geozones.json
         format:
-          type: string
-          description: The format of the response expected from the source.
-          enum: [ED-269]
-          example: ED-269
+          $ref: '#/components/schemas/GeospatialFormat'
+
+    GeospatialInlineSource:
+      description: >-
+        Geospatial data provided directly inline rather than fetched from an HTTPS URL.
+
+        To match the temporal capabilities of an HTTPS data source whose served dataset may change over time,
+        an inline source provides one or more dataset snapshots in `snapshots`. Each snapshot becomes active
+        at its specified `valid_after` time (or immediately upon activation of the data source if `valid_after`
+        is omitted), replacing any previously active dataset from this same geospatial data source (so removing
+        features is represented by a subsequent snapshot without those features, or with an empty `features`
+        list).
+
+        If/when this geospatial data source is deactivated or deleted, all of its snapshots (including any with
+        `valid_after` times in the future) cease to be active and must no longer be used by the system.
+      type: object
+      required:
+        - snapshots
+      properties:
+        snapshots:
+          description: >-
+            The set of geospatial dataset snapshots representing the dataset provided by this data source over time.
+          type: array
+          items:
+            $ref: '#/components/schemas/GeospatialDataSnapshot'
+          default: []
+
+    GeospatialDataSnapshot:
+      description: >-
+        A complete geospatial dataset snapshot that becomes active at a specified time, replacing any
+        previously active dataset for this geospatial data source. Exactly one dataset payload field (e.g.,
+        `ed269_geozones` or `ed318_featurecollection`) must be specified.
+      type: object
+      properties:
+        valid_after:
+          description: >-
+            Time at which this snapshot becomes valid (equivalent to the time at which an external data source
+            would begin providing this dataset). The USS's primary system under test should not treat this
+            snapshot as active until this time. If omitted, the snapshot is valid immediately upon activation
+            of the data source.
+          anyOf:
+            - $ref: './astm_f3548_21.yaml#/components/schemas/Time'
+        ed269_geozones:
+          description: >-
+            The ED-269 geospatial dataset payload for this snapshot.
+          anyOf:
+            - $ref: './ed269.yaml#/components/schemas/GeozonesDataset'
+        ed318_featurecollection:
+          description: >-
+            The ED-318 geospatial dataset payload for this snapshot.
+          anyOf:
+            - $ref: './ed318.yaml#/components/schemas/FeatureCollection'
+
+    GeospatialFormat:
+      type: string
+      description: The format of the geospatial data provided by the source.
+      enum:
+        - ED-269
+        - ED-318
+      example: ED-269
 
     GeospatialDataSourceStatus:
       type: object
@@ -127,10 +188,10 @@ components:
 
             - `Activating`: the USS is processing the request and is currently activating the geospatial data.
 
-            - `Ready`: the geospatial data has been successfully activated and the USS is ready to receive test requests.
+            - `Ready`: the geospatial data has been successfully activated (including, for an inline source, accepting its snapshots so each becomes active according to its `valid_after` time) and the USS is ready to receive test requests.
 
             - `Deactivating`: the geospatial dataset is being deactivated.
-            
+
             - `Deactivated`: the geospatial dataset has been deactivated (the USS may instead return 404 as well).
 
             - `Unsupported`: the USS cannot process the dataset type specified, or some valid feature within the dataset. The message field is required in this case.
@@ -142,7 +203,7 @@ components:
           enum: [Activating, Ready, Deactivating, Deactivated, Unsupported, Rejected, Error]
           example: Ready
         message:
-          description: Human-readable explanation of the result for debugging purpose only. This field is required when the result value is `Error`.
+          description: Human-readable explanation of the result for debugging purpose only. This field is required when the status value is `Unsupported`, `Rejected`, or `Error`.
           type: string
           example: |-
             Unable to download the dataset https://caa.example.com/geozones.json. Connection refused.
@@ -192,7 +253,7 @@ components:
     GeospatialMapCheck:
       type: object
       required:
-        - filterSets
+        - filter_sets
       properties:
         filter_sets:
           description: >-
@@ -247,13 +308,13 @@ components:
           description: >-
             If specified, only select geospatial features that would cause the specified outcome if a user attempted to
             plan a flight applicable to all the other criteria in this filter set.
-            
+
             'Block': The geospatial feature would cause rejection of that flight (the USS would decline to plan the
               flight).
-            
+
             'Advise': The geospatial feature would cause the USS to accompany a successful flight plan (if the flight
               was successfully planned) with an advisory or condition provided to the operator.
-            
+
             'BlockOrAdvise': The geospatial feature would cause one of 'Block' or 'Advise' to be be true.
           type: string
           enum:
@@ -262,6 +323,8 @@ components:
             - BlockOrAdvise
         ed269:
           $ref: '#/components/schemas/ED269Filters'
+        ed318:
+          $ref: '#/components/schemas/ED318Filters'
 
     ED269Filters:
       description: >-
@@ -280,6 +343,36 @@ components:
           items:
             $ref: './ed269.yaml#/components/schemas/Restriction'
 
+    ED318Filters:
+      description: >-
+        Filter criteria for the selection of Geozones according to ED-318 characteristics.
+      type: object
+      properties:
+        acceptable_types:
+          description: >-
+            If specified and non-empty, only select Geozones which are one of the specified ED-318 zone types.
+          type: array
+          items:
+            $ref: './ed318.yaml#/components/schemas/ZoneType'
+        acceptable_variants:
+          description: >-
+            If specified and non-empty, only select Geozones whose ED-318 `variant` is one of the specified variants.
+          type: array
+          items:
+            $ref: './ed318.yaml#/components/schemas/ZoneVariant'
+        acceptable_reasons:
+          description: >-
+            If specified and non-empty, only select Geozones whose ED-318 `reason` list includes at least one of the specified reasons.
+          type: array
+          items:
+            $ref: './ed318.yaml#/components/schemas/ZoneReason'
+        acceptable_authority_purposes:
+          description: >-
+            If specified and non-empty, only select Geozones having at least one ED-318 `zoneAuthority` entry whose `purpose` is one of the specified purposes.
+          type: array
+          items:
+            $ref: './ed318.yaml#/components/schemas/AuthorityPurpose'
+
     GeospatialMapQueryReply:
       type: object
       properties:
@@ -294,19 +387,19 @@ components:
     GeospatialMapCheckResult:
       type: object
       required:
-        - featuresSelectionOutcome
+        - features_selection_outcome
       properties:
         features_selection_outcome:
           type: string
           description: >-
             Indication of whether one or more applicable geospatial features were selected according to the selection criteria of the corresponding check.
-            
+
             - `Present`: One or more applicable geospatial features were selected.
-            
+
             - `Absent`: No applicable geospatial features were selected.
-            
+
             - `UnsupportedFilter`: Applicable geospatial features could not be selected because one or more filter criteria are not supported by the USS.  If this value is specified, `message` must be populated.
-            
+
             - `Error`: An error or condition not enumerated above occurred.  If this value is specified, `message` must be populated.
           enum:
             - Present
@@ -316,7 +409,7 @@ components:
         message:
           type: string
           description: >-
-            A human-readable description of why the unsuccessful `featuresSelectionOutcome` was reported.  Should only be populated when appropriate according to the value of the `featuresSelectionOutcome` field.
+            A human-readable description of why the unsuccessful `features_selection_outcome` was reported.  Should only be populated when appropriate according to the value of the `features_selection_outcome` field.
           example: >-
             ED-269 comprehension is not supported.
 
@@ -383,6 +476,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateGeospatialDataSourceRequest'
+        required: true
       responses:
         '200':
           content:
@@ -391,6 +485,9 @@ paths:
                 $ref: '#/components/schemas/GeospatialDataSourceResponse'
           description: >-
             Request has been correctly handled and the USS has been instructed to import and activate the geospatial data from the source.
+        '400':
+          description: >-
+            The request was invalid (e.g., neither or both of `https_source` and `inline_source` were specified, or a snapshot did not specify a single valid dataset payload).
         '401':
           description: Bearer access token was not provided in Authorization header, token could not be decoded, or token was invalid.
         '403':
@@ -442,7 +539,8 @@ paths:
           description: The access token was decoded successfully but did not include a scope appropriate to this endpoint.
       operationId: DeleteGeospatialDataSource
       summary: Deactivate a geospatial data source
-      description: Instructs the USS admin to deactivate the geospatial data source and its data.
+      description: >-
+        Instructs the USS admin to deactivate the geospatial data source and its data (including any future snapshots of an inline geospatial data source).
 
   /map/queries:
     post:

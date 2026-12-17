@@ -14,3 +14,25 @@ components:
         - REQ_AUTHORISATION
         - CONDITIONAL
         - NO_RESTRICTION
+
+    GeozonesDataset:
+      description: >-
+        A collection of UAS geographical zones conforming to the EUROCAE ED-269 JSON data model.
+        Only top-level structural properties are declared here; full feature validation is governed by the ED-269 specification.
+      type: object
+      required:
+        - features
+      properties:
+        title:
+          type: string
+          description: Title of the ED-269 geographical zone dataset.
+        description:
+          type: string
+          description: Description of the ED-269 geographical zone dataset.
+        features:
+          type: array
+          description: List of UAS geographical zone definitions conforming to ED-269.
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: true
