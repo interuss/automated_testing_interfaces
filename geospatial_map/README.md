@@ -23,4 +23,4 @@ docker run -it --rm -p 8888:8888 \
   -e PORT=8888 -e SPEC_URL=./api/v1/geospatial_map.yaml redocly/redoc
 ```
 
-...then visit [http://localhost:8080/](http://localhost:8888/) in a browser.
+...then visit [http://localhost:8888/](http://localhost:8888/) in a browser.
